@@ -268,6 +268,19 @@ General Information
                 task hf energy
 
 
+.. dropdown:: Resulting JSON File with Elements
+
+    SparcleQC also writes :python:`<name>_external_charges.json`, for programs that need the
+    elements of the point charges. It has three keys:
+
+    * :python:`molecule`: the QM region as a Psi4/QCElemental string, with the ligand as the first monomer and the QM protein as the second.
+    * :python:`external_potentials`: :python:`{"B": [[q, x, y, z], ...]}` in bohr, the same charges as in the input file.
+    * :python:`external_atomic_numbers`: :python:`{"B": [Z, ...]}`, one per charge, taken from the Amber or CHARMM topology.
+
+    The atomic number is 0 for charges that are not atoms (midpoints of cut bonds and extra points of
+    water), for M1 atoms, whose place is taken by the link hydrogen, and for atoms whose mass in the psf
+    matches no element (hydrogen mass repartitioning).
+
 Options
 ********
 

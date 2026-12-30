@@ -18,6 +18,7 @@ from sparcleqc.convert_dict import convert_dictionary
 from sparcleqc.move_M3s import move_m3s
 from sparcleqc.create_est_inp import make_monomers, check_est_file, copy_input, write_est_file, ghost
 from sparcleqc.cap import run_cap
+from sparcleqc.external_charges import write_external_charges
 from sparcleqc.make_fsapt_partition import fsapt_partition 
 
 stop_flashing = threading.Event()
@@ -519,6 +520,9 @@ def run_sparcle(input_file= None, user_options = None):
             run_cap(ff_type = 'charmm', rtf = keywords['charmm_rtf'], prm = keywords['charmm_prm'])
         #redistribute charge based on charge scheme and write QM input file
         qm_lig, c_QM, qm_pro, mm_env = make_monomers(keywords['charge_scheme'])
+        #write the QM region and the point charges with their elements, for use outside of a QM program
+        topology = 'prot_autocap_fixed.prmtop' if 'amber_ff' in keywords else keywords['pdb_file'].replace('pdb', 'psf')
+        write_external_charges(f'{new_dir}_external_charges.json', qm_lig, keywords['ligand_charge'], qm_pro, c_QM, mm_env, topology)
         ext = {'psi4':'.py', 'nwchem':'.in', 'q-chem':'.in'}
         sapt_inp_filename = f'{new_dir}_' + keywords['software'] + '_file' + ext[keywords['software']]
         if 'sapt' in keywords['method'].lower():
