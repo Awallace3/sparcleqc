@@ -123,70 +123,6 @@ def write_capped_qm_pdb(CAPPED_PDB_PATH:str, atoms:List[str], CAPPED_QM_PATH:str
     output_pdb.close()
     return 
 
-def MM_xyz_to_charge_array(MM_lines_c: List[str], MM_lines_0: List[str], MOL2_PATH:str, MM_for_array: List[str]) -> List[str]:
-    #TODO should we always just initialize MM_for_array to be empty at the start of this function instead of passing it as a parameter
-    """
-    Given an array of MM coordinates, this function returns the array of 
-    coordinates and charges needed for the QM input file 
-
-    Parameters
-    ----------
-    MM_lines_c: List[str]
-
-    MM_lines_0: list[str]
-
-    MOL2_PATH: str
-        path to mol2
-
-    MM_for_array: List[str]
-        List of charges of each MM atom along with their XYZ coordinates
-
-    Returns
-    -------
-    MM_for_array: List[str]
-        list of the charges along with xyz coords
-    """
-    # Match MM coordinates against logical mol2 atom records so wrapped ATOM lines keep their charges.
-    H2_WAT_atms = []
-    for fields in mol2_atom_records(MOL2_PATH):
-        mol2idx = int(fields[0])
-        mol2at, _, mol2resi, _ = mol2_atom_metadata(fields)
-        mol2x = float("{:.3f}".format(float(fields[2])))
-        mol2y = float("{:.3f}".format(float(fields[3])))
-        mol2z = float("{:.3f}".format(float(fields[4])))
-        if MM_lines_c != None:
-            for i in range(int(len(MM_lines_c)/4)):             # looping through each [atom,x,y,z]
-                mmx = float(MM_lines_c[1+(4*i)])
-                mmy = float(MM_lines_c[2+(4*i)])
-                mmz = float(MM_lines_c[3+(4*i)])
-                if mmx == mol2x and mmy == mol2y and mmz == mol2z:
-                    charge = mol2_atom_charge(fields)
-                    MM_for_array.append(str(charge))
-                    MM_for_array.append(str(mmx))
-                    MM_for_array.append(str(mmy))
-                    MM_for_array.append(str(mmz)+'\n')
-                    if mol2at == 'H2' and mol2resi == 'WAT':
-                        H2_WAT_atms.append(mol2idx)
-        if MM_lines_0 != None:
-            for i in range(int(len(MM_lines_0)/4)):                           # looping through each [atom,x,y,z]
-                mmx = float(MM_lines_0[1+(4*i)])
-                mmy = float(MM_lines_0[2+(4*i)])
-                mmz = float(MM_lines_0[3+(4*i)])
-                if mmx == mol2x and mmy == mol2y and mmz == mol2z:
-                    MM_for_array.append(str(0.000))                           # zeroing out the charge
-                    MM_for_array.append(str(mmx))
-                    MM_for_array.append(str(mmy))
-                    MM_for_array.append(str(mmz)+'\n')
-        if H2_WAT_atms != None:
-            for i in H2_WAT_atms:
-                if mol2idx == i+1:
-                    charge = mol2_atom_charge(fields)
-                    MM_for_array.append(str(charge))
-                    MM_for_array.append(str(mol2x))
-                    MM_for_array.append(str(mol2y))
-                    MM_for_array.append(str(mol2z)+'\n')
-    return MM_for_array
- 
 def SEE_atoms(num_bonds_broken:int, with_HL:Dict[str,List[int]]) -> List[str]:
     """
     Returns all M1, M2, and M3 atoms
@@ -213,27 +149,33 @@ def SEE_atoms(num_bonds_broken:int, with_HL:Dict[str,List[int]]) -> List[str]:
             MM_atoms += (with_HL[f'M1_{bond}'])
     return MM_atoms
 
-def SEE(MOL2_PATH:str, CAPPED_PDB_PATH: str, with_HL: Dict[str,List[int]], num_bonds_broken: int) -> List[str]:
+def SEE(df:pd.DataFrame, with_HL:Dict[str,List[int]], num_bonds_broken:int) -> List[str]:
     """
-    Makes no changes to the MM region
+    creates array of all MM charges without any changes (straight electrostatic embedding)
 
     Parameters
     ----------
-    num_bonds_broken: int
-        number of bonds broken that need to be capped
+    df: pd.DataFrame
+        pandas dataframe containing all atoms in the system
     with_HL: Dict[str, List[int]]
         Dictionary with key of the region and value with a list of atoms in that region
+    num_bonds_broken: int
+        number of bonds broken that need to be capped
 
     Returns
     -------
     mm_env: List[str]
         list of the charges along with xyz coords
     """
-    seeatoms = SEE_atoms(num_bonds_broken, with_HL) #get atoms from indexing
-    seelines = atoms_to_pdb_lines(CAPPED_PDB_PATH, seeatoms) #get PDB lines from atoms list
-    seexyz = pdb_to_xyz(seelines) # get XYZ lines from PDB lines
-    MM_for_array = []
-    mm_env = MM_xyz_to_charge_array(seexyz, None, MOL2_PATH, MM_for_array) # get charges from XYZ lines
+    MM_atoms = SEE_atoms(num_bonds_broken, with_HL) + with_HL['MM']
+    MM_df = df.loc[df.index.isin(MM_atoms)]
+    # add fourth water point
+    oxygens = MM_df[(MM_df['MOL2_RES'] == 'WAT') & (MM_df['MOL2_AT'] == 'OW')]
+    MM_atoms += (oxygens['MOL2_ID'] + 3.5).tolist()
+    MM_df = df.loc[df.index.isin(MM_atoms), ['q', 'X', 'Y', 'Z']]
+    mm_env = []
+    for q, x, y, z in MM_df.values.tolist():
+        mm_env += [str(q), str(x), str(y), str(z)+'\n']
     return mm_env
 
 def Z1_atoms_zero(num_bonds_broken: int, with_HL: Dict[str,List[int]]) -> List[int]:
@@ -776,7 +718,6 @@ def make_monomers(charge_method:str) -> None:
     CAPPED_PDB_PATH = 'CAPPED-prot_autocap_fixed.pdb'
     LIGAND_PDB_PATH = 'ligand.pdb'
     CAPPED_QM_PDB_PATH = 'CAPPED_qm.pdb'
-    MOL2_PATH = 'prot_autocap_fixed.mol2'
     df = pd.read_csv('dataframe.csv', index_col=['CX_PDB_ID'])
     df['AT_LABEL'] = df['AT_LABEL'].astype('string').fillna('')
     with open('with_HL.dat', 'r') as dictfile:
@@ -818,7 +759,7 @@ def make_monomers(charge_method:str) -> None:
     qm_lig = pdb_to_xyz(qm_pdb_lig_lines)
     # get MM array of frontier region
     if charge_method == 'SEE':
-        mm_env = SEE(MOL2_PATH, CAPPED_PDB_PATH, with_HL, num_bonds_broken) #appends appropriate M1, M2, M3 XYZ lines to MM_for_array
+        mm_env = SEE(df, with_HL, num_bonds_broken)
     elif charge_method == 'Z1':
           mm_env = Z1(df, with_HL, num_bonds_broken)
     elif charge_method == 'DZ1':

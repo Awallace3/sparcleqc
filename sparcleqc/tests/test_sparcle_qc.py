@@ -668,9 +668,9 @@ def test_run_see(run_sparcle_test):
 
     output_dictionary = run_sparcle_test(inputs)
     true_dictionary = {
-        "Complex": [721, 78, 1.0, -1.81],
+        "Complex": [721, 4207, 1.0, 3.16],
         "Ligand": [41, 0, 0.0, 0.0],
-        "Protein": [680, 78, 1.0, -1.81],
+        "Protein": [680, 4207, 1.0, 3.16],
     }
     assert output_dictionary == true_dictionary
 
