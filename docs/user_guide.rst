@@ -72,6 +72,8 @@ General Information
     * **BRCD**: At each cut, the charge of M1 is set to zero, and the charge needed to return the MM boundary residue to its original integer charge is evenly distributed to the midpoints of the M1-M2 bonds, but doubled. This charge is also subtracted from each M2 atom within the residue.
     * **BRC2**: At each cut, the charge of M1 is set to zero, and the charge needed to return the MM boundary residue to its original integer charge is evenly distributed to the M2 atoms in that residue.
 
+    **SEE** (straight electrostatic embedding) is not a tenth scheme but the baseline without one: all MM atoms keep their charges, including M1. Compare with it to see how much the boundary charges overpolarize the QM region. Do not use it for production.
+
     For SAPT0 in Psi4, we recommend BRC. [2]_ 
 
     .. image:: _static/qmmm-lightmode.svg
