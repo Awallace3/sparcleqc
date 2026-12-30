@@ -5,6 +5,23 @@ import json
 from glob import glob
 from importlib import resources
 
+def keep_ace_whole() -> None:
+    """
+    Puts every ACE cap completely in the QM or completely in the MM region.
+    A cap has no C_a - C_o bond that could be cut, so it goes where its carbonyl
+    carbon is, which the previous steps keep together with the N of the next residue.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    None
+    """
+    cmd.select("mono_C", "mono_C and not byres (resn ACE and name C and not mono_C)")
+    cmd.select("mono_C", "mono_C or byres (resn ACE and name C and mono_C)")
+
 def fragmentprotein(sub:str, monoC:str = None):
     """
     Fragments a protein between QM and MM regions
@@ -72,9 +89,7 @@ def fragmentprotein(sub:str, monoC:str = None):
             cmd.select("mono_C", "mono_C + ((mono_C and name CA) xt. 1 and elem N)")
             cmd.select("mono_C", "mono_C + ((mono_C and elem N) xt. 1)") 
             cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 1 and elem O)") 
-            # Expand C so that endcaps aren't on fronteir regions
-            cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 3 and resn ACE)") 
-            cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 3 and resn NMA)") 
+            keep_ace_whole()
             # Now re-specify system B so that there are no overlapping atoms (in both system B and monoC)
             cmd.select("sys%s_B" % cutoff, "not mono_C and not lig_A")
             out.write('----------------------------------------------------------------------------------------------------\n')
@@ -124,9 +139,7 @@ def fragmentprotein(sub:str, monoC:str = None):
                     cmd.select("mono_C", "mono_C + ((mono_C and name CA) xt. 1 and elem N)")
                     cmd.select("mono_C", "mono_C + ((mono_C and elem N) xt. 1)") 
                     cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 1 and elem O)") 
-                    # Expand C so that endcaps aren't on fronteir regions
-                    cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 3 and resn ACE)") 
-                    cmd.select("mono_C", "mono_C + ((mono_C and elem C) xt. 3 and resn NMA)") 
+                    keep_ace_whole()
                     # Now re-specify system B so that there are no overlapping atoms (in both system B and monoC)
                     cmd.select("sys%s_B" % cutoff, "not mono_C and not lig_A")
                     cmd.hide("sticks", "mono_C")
