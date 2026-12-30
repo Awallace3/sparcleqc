@@ -16,6 +16,7 @@ from parmed.tools import HMassRepartition
 from sparcleqc.qcschema import (
     BOHR_TO_ANGSTROM,
     external_atomic_numbers,
+    psf_atomic_number,
     qcschema_molecule,
     topology_atomic_numbers,
 )
@@ -158,3 +159,9 @@ def test_atoms_with_unknown_types_and_repartitioned_masses_get_zero(tmp_path, hy
     expected = [0 if a.residue.name == "TIP3" else n for a, n in zip(protein.atoms, numbers)]
     assert expected.count(0) == 468
     assert topology_atomic_numbers(path, CHARMM_FILES) == expected
+
+
+def test_massless_dummies_get_zero():
+    # top_all27_prot_na.rtf has "MASS 99 DUM 0.00000 H"
+    types = {"DUM": pmd.AtomType("DUM", None, 0.0, 1)}
+    assert psf_atomic_number(pmd.Atom(type="DUM", mass=0.0), types) == 0

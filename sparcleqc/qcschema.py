@@ -59,10 +59,12 @@ def psf_atomic_number(atom: pmd.Atom, types: Dict[str, pmd.AtomType]) -> int:
     Returns
     -------
     number: int
-        Atomic number from the atom type. For a type that is not in the files (water, for
-        example) it is from the mass, or 0 if that mass matches no element or can be
-        repartitioned.
+        Atomic number from the atom type, or 0 without a mass. For a type that is not in
+        the files (water, for example) it is from the mass, or 0 if that mass matches no
+        element or can be repartitioned.
     """
+    if atom.mass == 0:  # lone pairs and dummies; an rtf can call them hydrogen
+        return 0
     if atom.type in types:
         return max(types[atom.type].atomic_number, 0)
     if any(1.1 < neighbor.mass < 5 for neighbor in [atom, *atom.bond_partners]):
