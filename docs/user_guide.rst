@@ -268,6 +268,23 @@ General Information
                 task hf energy
 
 
+.. dropdown:: Resulting QCSchema File
+
+    For Psi4, SparcleQC also writes each input as a QCSchema :python:`AtomicInput` with the same name and the
+    extension .json. It runs the same computation through QCEngine or QCArchive.
+
+    The input file has no elements for the point charges. The QCSchema file keeps them under
+    :python:`extras["external_atomic_numbers"]["B"]`, one atomic number per row of
+    :python:`keywords["function_kwargs"]["external_potentials"]["B"]`. Psi4 ignores extras, so they do not change
+    the computation. The numbers come from the Amber topology, or from the CHARMM atom types in the .rtf and .prm. For
+    types that are not in these files, such as those of water, they come from the masses in the psf. The numbers are 0
+    for charges that are not atoms (midpoints of cut bonds and extra points of water), for M1 atoms, whose place is
+    taken by the link hydrogen, and for atoms that have no type in the .rtf and .prm and whose mass is not that of an
+    element or was changed by hydrogen mass repartitioning.
+
+    QCArchive has no extras in its submissions. Put them in the :python:`attributes` of the dataset entry, and not in
+    the extras of the molecule: molecules with the same QM region are stored once, with the extras of the first one.
+
 Options
 ********
 

@@ -18,6 +18,7 @@ from sparcleqc.convert_dict import convert_dictionary
 from sparcleqc.move_M3s import move_m3s
 from sparcleqc.create_est_inp import make_monomers, check_est_file, copy_input, write_est_file, ghost
 from sparcleqc.cap import run_cap
+from sparcleqc.qcschema import read_atomic_numbers
 from sparcleqc.make_fsapt_partition import fsapt_partition 
 
 stop_flashing = threading.Event()
@@ -519,11 +520,17 @@ def run_sparcle(input_file= None, user_options = None):
             run_cap(ff_type = 'charmm', rtf = keywords['charmm_rtf'], prm = keywords['charmm_prm'])
         #redistribute charge based on charge scheme and write QM input file
         qm_lig, c_QM, qm_pro, mm_env = make_monomers(keywords['charge_scheme'])
+        #elements of the point charges, for the QCSchema files
+        if 'amber_ff' in keywords:
+            topology, charmm_files = 'prot_autocap_fixed.prmtop', None
+        else:
+            topology, charmm_files = keywords['pdb_file'].replace('pdb', 'psf'), [keywords['charmm_prm'], keywords['charmm_rtf']]
+        mm_numbers = read_atomic_numbers(mm_env, topology, charmm_files) if keywords['software'].lower() == 'psi4' else None
         ext = {'psi4':'.py', 'nwchem':'.in', 'q-chem':'.in'}
         sapt_inp_filename = f'{new_dir}_' + keywords['software'] + '_file' + ext[keywords['software']]
         if 'sapt' in keywords['method'].lower():
             copy_input(input_file, sapt_inp_filename, keywords['software'])
-            write_est_file(keywords['software'], qm_lig, c_QM, qm_pro, '', mm_env, sapt_inp_filename, keywords['ligand_charge'], keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], keywords['do_fsapt'], keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'], keywords['qchem_sapt'])
+            write_est_file(keywords['software'], qm_lig, c_QM, qm_pro, '', mm_env, sapt_inp_filename, keywords['ligand_charge'], keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], keywords['do_fsapt'], keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'], keywords['qchem_sapt'], mm_numbers = mm_numbers)
 #            #check the charges and number of atoms in the written QM input file
             qm_atoms, mm_atoms, qm_charge, mm_charge = check_est_file(sapt_inp_filename)
         else:
@@ -542,10 +549,10 @@ def run_sparcle(input_file= None, user_options = None):
             write_est_file(keywords['software'], qm_lig, ghost_charge, ghost_pro, prot_uniq_elements, None, lig_inp_filename, keywords['ligand_charge'], keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], False, keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'])
             prot_inp_filename = f'{new_dir}_' + keywords['software'] + '_file_prot' + ext[keywords['software']]
             copy_input(input_file, prot_inp_filename, keywords['software'])
-            write_est_file(keywords['software'], ghost_lig, c_QM, qm_pro, lig_uniq_elements, mm_env, prot_inp_filename, ghost_charge, keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], None, keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'])
+            write_est_file(keywords['software'], ghost_lig, c_QM, qm_pro, lig_uniq_elements, mm_env, prot_inp_filename, ghost_charge, keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], None, keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'], mm_numbers = mm_numbers)
             cx_inp_filename = f'{new_dir}_' + keywords['software'] + '_file_cx' + ext[keywords['software']]
             copy_input(input_file, cx_inp_filename, keywords['software'])
-            write_est_file(keywords['software'], qm_lig, c_QM, qm_pro, None, mm_env, cx_inp_filename, keywords['ligand_charge'], keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], None, keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'])
+            write_est_file(keywords['software'], qm_lig, c_QM, qm_pro, None, mm_env, cx_inp_filename, keywords['ligand_charge'], keywords['method'], keywords['basis_set'], keywords['mem'], keywords['nthreads'], None, keywords['nwchem_scratch'], keywords['nwchem_perm'], keywords['nwchem_scf'], keywords['nwchem_dft'], keywords['psi4_options'], keywords['qchem_options'], mm_numbers = mm_numbers)
             qm_atoms_lig, mm_atoms_lig, qm_charge_lig, mm_charge_lig = check_est_file(lig_inp_filename)
             qm_atoms_pro, mm_atoms_pro, qm_charge_pro, mm_charge_pro = check_est_file(prot_inp_filename)
             qm_atoms_cx, mm_atoms_cx, qm_charge_cx, mm_charge_cx = check_est_file(cx_inp_filename)
