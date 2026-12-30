@@ -5,6 +5,7 @@ import pandas as pd
 from glob import glob
 from typing import List, Dict, Tuple
 from sparcleqc.combine_data import mol2_atom_charge, mol2_atom_metadata, mol2_atom_records
+from sparcleqc.qcschema import write_qcschema_file
 
 def ligand_pdb_lines(LIGAND_PDB_PATH: str) -> List[str]:
     """
@@ -1084,12 +1085,15 @@ SCRATCH_DIR """ + nwchem_scratch +
             inpfile.write("""\ntask """ + method +""" energy""")
 
 
-def write_est_file(software, qm_lig, c_QM, qm_pro, uniq_gh_elements, mm_env, PSI4_FILE_PATH:str, c_ligand:str, method:str, basis_set:str, mem:str, nthreads:str, do_fsapt: str = None, nwchem_scratch = None, nwchem_perm = None, nwchem_scf = None, nwchem_dft = None, psi4_options = None, qchem_options = None, qchem_sapt = None):
+def write_est_file(software, qm_lig, c_QM, qm_pro, uniq_gh_elements, mm_env, PSI4_FILE_PATH:str, c_ligand:str, method:str, basis_set:str, mem:str, nthreads:str, do_fsapt: str = None, nwchem_scratch = None, nwchem_perm = None, nwchem_scf = None, nwchem_dft = None, psi4_options = None, qchem_options = None, qchem_sapt = None, mm_numbers = None):
     """
     calls appropriate function for writing specific software's input file
+    For Psi4, the same computation is also written as QCSchema, with the atomic numbers
+    of the point charges (mm_numbers) as extras
     """
     if software.lower() == 'psi4':
         write_psi4_file(qm_lig, c_QM, qm_pro, mm_env, PSI4_FILE_PATH, c_ligand, method, basis_set, mem, nthreads, psi4_options, do_fsapt)
+        write_qcschema_file(PSI4_FILE_PATH[:-3] + '.json', qm_lig, c_ligand, qm_pro, c_QM, mm_env, mm_numbers, method, basis_set, psi4_options, do_fsapt)
     if software.lower() == 'q-chem':
         if mm_env is not None:
             qchem_mm_env = qchem_mm_format(mm_env)
