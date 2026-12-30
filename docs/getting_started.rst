@@ -91,7 +91,7 @@ For Amber, a specific water model can be chosen (water_model) and/or the individ
 4. Redistributing Boundary Charges
 ----------------------------------
    
-Because the hydrogen link atoms are artifically added where there used to be a C-C bond, there are now point charges too close to the QM region. This will cause overpolarization of the QM region. SparcleQC supports 10 different options for these boundary charges (charge_scheme). Read more about the different charge schemes here :doc:`user_guide`. 
+Because the hydrogen link atoms are artifically added where there used to be a C-C bond, there are now point charges too close to the QM region. This will cause overpolarization of the QM region. SparcleQC supports 9 different options to redistribute these boundary charges (charge_scheme). Read more about the different charge schemes here :doc:`user_guide`. 
 
 .. figure:: _static/light_charges.png
    :align: center

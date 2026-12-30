@@ -151,7 +151,8 @@ def SEE_atoms(num_bonds_broken:int, with_HL:Dict[str,List[int]]) -> List[str]:
 
 def SEE(df:pd.DataFrame, with_HL:Dict[str,List[int]], num_bonds_broken:int) -> List[str]:
     """
-    creates array of all MM charges without any changes (straight electrostatic embedding)
+    creates array of all MM charges without any changes (straight electrostatic embedding).
+    This is the baseline that shows why the charge schemes are needed, not one for production
 
     Parameters
     ----------

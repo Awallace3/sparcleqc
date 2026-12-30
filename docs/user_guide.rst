@@ -60,9 +60,8 @@ General Information
 
 .. dropdown:: QM/MM Boundary Charges
 
-    Point charges too close to the capped QM region may cause overpolarization. Users have the option of choosing one of ten charge schemes for this boundary. These schemes are:
+    Point charges too close to the capped QM region may cause overpolarization. Users have the option of choosing one of nine charge schemes to alter charges at this boundary. These schemes are:
 
-    * **SEE**: Straight electrostatic embedding. All MM atoms keep their charges, including M1. Use it only as a reference, because M1 is so close to the hydrogen link atom that it can overpolarize the QM region.
     * **Z1**: Charges of the M1 atoms are set to zero.
     * **Z2**: Charges of the M1 and M2 atoms are set to zero.
     * **Z3**: Charges of the M1, M2, and M3 atoms are set to zero.
@@ -72,6 +71,8 @@ General Information
     * **BRC**: At each cut, the charge of M1 is set to zero, and the charge needed to return the MM boundary residue to its original integer charge is evenly distributed to the midpoints of the M1-M2 bonds.
     * **BRCD**: At each cut, the charge of M1 is set to zero, and the charge needed to return the MM boundary residue to its original integer charge is evenly distributed to the midpoints of the M1-M2 bonds, but doubled. This charge is also subtracted from each M2 atom within the residue.
     * **BRC2**: At each cut, the charge of M1 is set to zero, and the charge needed to return the MM boundary residue to its original integer charge is evenly distributed to the M2 atoms in that residue.
+
+    **SEE** (straight electrostatic embedding) is not a tenth scheme but the baseline without one: all MM atoms keep their charges, including M1. Compare with it to see how much the boundary charges overpolarize the QM region. Do not use it for production.
 
     For SAPT0 in Psi4, we recommend BRC. [2]_ 
 
