@@ -6,15 +6,18 @@ they do not change the computation.
 """
 
 import json
+import os
+import warnings
 from typing import Dict, List, Optional
 
 import pandas as pd
 import parmed as pmd
+from parmed.charmm import CharmmParameterSet
 
 BOHR_TO_ANGSTROM = 0.52917721067  # CODATA 2014, as in the Psi4 input files
 
 
-def topology_atomic_numbers(topology_path: str) -> List[int]:
+def topology_atomic_numbers(topology_path: str, charmm_files: Optional[List[str]] = None) -> List[int]:
     """
     Reads the atomic number of every atom from an Amber or CHARMM topology.
     Atom names are not used, because they are ambiguous (CA is a carbon or a calcium).
@@ -23,24 +26,51 @@ def topology_atomic_numbers(topology_path: str) -> List[int]:
     ----------
     topology_path: str
         path to the prmtop or psf
+    charmm_files: List[str] or None
+        paths to the prm and rtf, for a psf
 
     Returns
     -------
     numbers: List[int]
         atomic numbers in the order of the topology. 0 for extra points and for
-        atoms whose mass belongs to no element.
+        atoms whose element is not certain, see psf_atomic_number.
     """
-    numbers = []
-    for atom in pmd.load_file(topology_path).atoms:
-        number = max(atom.atomic_number, 0)
-        # A psf has no elements, and ParmEd takes the one with the closest mass.
-        # That is wrong if mass was moved from heavy atoms to hydrogens.
-        if topology_path.endswith('.psf') and number:
-            mass = pmd.periodic_table.Mass[pmd.periodic_table.Element[number]]
-            if abs(mass - atom.mass) > 0.1:
-                number = 0
-        numbers.append(number)
-    return numbers
+    if topology_path.endswith('.psf'):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            types = CharmmParameterSet(*(charmm_files or [])).atom_types_str
+        return [psf_atomic_number(atom, types) for atom in pmd.load_file(topology_path).atoms]
+    return [max(atom.atomic_number, 0) for atom in pmd.load_file(topology_path).atoms]
+
+
+def psf_atomic_number(atom: pmd.Atom, types: Dict[str, pmd.AtomType]) -> int:
+    """
+    Finds the element of a psf atom. A psf has masses but no elements, and hydrogen mass
+    repartitioning can make a nitrogen as heavy as a carbon. The masses of the atom types
+    do not have this problem.
+
+    Parameters
+    ----------
+    atom: pmd.Atom
+        atom of the psf
+    types: Dict[str, pmd.AtomType]
+        atom types of the prm and rtf
+
+    Returns
+    -------
+    number: int
+        Atomic number from the atom type. For a type that is not in the files (water, for
+        example) it is from the mass, or 0 if that mass matches no element or can be
+        repartitioned.
+    """
+    if atom.type in types:
+        return max(types[atom.type].atomic_number, 0)
+    if any(1.1 < neighbor.mass < 5 for neighbor in [atom, *atom.bond_partners]):
+        return 0
+    number = max(atom.atomic_number, 0)  # the element with the closest mass
+    if number and abs(pmd.periodic_table.Mass[pmd.periodic_table.Element[number]] - atom.mass) > 0.1:
+        return 0
+    return number
 
 
 def external_atomic_numbers(mm_env: List[str], df: pd.DataFrame, with_HL: Dict[str, List[int]], topology_numbers: List[int]) -> List[int]:
@@ -75,7 +105,7 @@ def external_atomic_numbers(mm_env: List[str], df: pd.DataFrame, with_HL: Dict[s
     return [element_at.get(tuple(values[n+1:n+4]), 0) for n in range(0, len(values), 4)]
 
 
-def read_atomic_numbers(mm_env: Optional[List[str]], topology_path: str) -> Optional[List[int]]:
+def read_atomic_numbers(mm_env: Optional[List[str]], topology_path: str, charmm_files: Optional[List[str]] = None) -> Optional[List[int]]:
     """
     Finds the element of every point charge from the files in the working directory
 
@@ -85,6 +115,9 @@ def read_atomic_numbers(mm_env: Optional[List[str]], topology_path: str) -> Opti
         list of the charges along with xyz coords
     topology_path: str
         path to the prmtop or psf that the mol2 was made from
+    charmm_files: List[str] or None
+        paths to the prm and rtf, for a psf. Relative paths start at the parent directory,
+        where the input file is
 
     Returns
     -------
@@ -96,7 +129,8 @@ def read_atomic_numbers(mm_env: Optional[List[str]], topology_path: str) -> Opti
     df = pd.read_csv('dataframe.csv', index_col=['CX_PDB_ID'])
     with open('with_HL.dat', 'r') as dictfile:
         with_HL = json.load(dictfile)
-    return external_atomic_numbers(mm_env, df, with_HL, topology_atomic_numbers(topology_path))
+    paths = [os.path.join('..', path) for path in charmm_files or []]  # absolute paths stay as they are
+    return external_atomic_numbers(mm_env, df, with_HL, topology_atomic_numbers(topology_path, paths))
 
 
 def qcschema_molecule(monomers: List[tuple]) -> Dict:

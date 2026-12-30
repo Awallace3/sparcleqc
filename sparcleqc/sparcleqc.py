@@ -521,8 +521,11 @@ def run_sparcle(input_file= None, user_options = None):
         #redistribute charge based on charge scheme and write QM input file
         qm_lig, c_QM, qm_pro, mm_env = make_monomers(keywords['charge_scheme'])
         #elements of the point charges, for the QCSchema files
-        topology = 'prot_autocap_fixed.prmtop' if 'amber_ff' in keywords else keywords['pdb_file'].replace('pdb', 'psf')
-        mm_numbers = read_atomic_numbers(mm_env, topology) if keywords['software'].lower() == 'psi4' else None
+        if 'amber_ff' in keywords:
+            topology, charmm_files = 'prot_autocap_fixed.prmtop', None
+        else:
+            topology, charmm_files = keywords['pdb_file'].replace('pdb', 'psf'), [keywords['charmm_prm'], keywords['charmm_rtf']]
+        mm_numbers = read_atomic_numbers(mm_env, topology, charmm_files) if keywords['software'].lower() == 'psi4' else None
         ext = {'psi4':'.py', 'nwchem':'.in', 'q-chem':'.in'}
         sapt_inp_filename = f'{new_dir}_' + keywords['software'] + '_file' + ext[keywords['software']]
         if 'sapt' in keywords['method'].lower():

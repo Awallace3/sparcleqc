@@ -9,7 +9,9 @@ from collections import Counter
 from pathlib import Path
 
 import pandas as pd
+import parmed as pmd
 import pytest
+from parmed.tools import HMassRepartition
 
 from sparcleqc.qcschema import (
     BOHR_TO_ANGSTROM,
@@ -129,13 +131,30 @@ def test_charges_that_are_no_atoms_get_zero():
     assert numbers == [0, 0, 7, 8, 0]
 
 
-def test_repartitioned_masses_are_not_taken_for_other_elements(tmp_path):
-    source = (TEST_DATA_DIR / "3qxp.psf").read_text()
-    path = tmp_path / "3qxp.psf"
-    path.write_text(source)
-    counts = Counter(topology_atomic_numbers(str(path)))
-    assert counts == {1: 2813, 6: 1596, 8: 590, 7: 416, 16: 8}
-    # A hydrogen of 3.024 u is closest to helium.
-    path.write_text(source.replace(" 1.00800 ", " 3.02400 "))
-    counts = Counter(topology_atomic_numbers(str(path)))
-    assert counts == {0: 2813, 6: 1596, 8: 590, 7: 416, 16: 8}
+CHARMM_FILES = [str(TEST_DATA_DIR / CHARMM[key]) for key in ("charmm_prm", "charmm_rtf")]
+
+
+@pytest.mark.parametrize("hydrogen_mass", [3.024, 4.0, 4.032])
+def test_repartitioned_masses_do_not_change_the_elements(tmp_path, hydrogen_mass):
+    source = str(TEST_DATA_DIR / "3qxp.psf")
+    numbers = topology_atomic_numbers(source, CHARMM_FILES)
+    assert Counter(numbers) == {1: 2813, 6: 1596, 8: 590, 7: 416, 16: 8}
+    protein = pmd.load_file(source)
+    HMassRepartition(protein, hydrogen_mass).execute()
+    path = str(tmp_path / "3qxp.psf")
+    protein.save(path)
+    assert topology_atomic_numbers(path, CHARMM_FILES) == numbers
+
+
+@pytest.mark.parametrize("hydrogen_mass", [3.024, 4.0, 4.032])
+def test_atoms_with_unknown_types_and_repartitioned_masses_get_zero(tmp_path, hydrogen_mass):
+    # Water is not in the rtf. With hydrogens of 3.024 u its oxygen is as heavy as a carbon.
+    source = str(TEST_DATA_DIR / "3qxp.psf")
+    numbers = topology_atomic_numbers(source, CHARMM_FILES)
+    protein = pmd.load_file(source)
+    HMassRepartition(protein, hydrogen_mass, "dowater").execute()
+    path = str(tmp_path / "3qxp.psf")
+    protein.save(path)
+    expected = [0 if a.residue.name == "TIP3" else n for a, n in zip(protein.atoms, numbers)]
+    assert expected.count(0) == 468
+    assert topology_atomic_numbers(path, CHARMM_FILES) == expected
